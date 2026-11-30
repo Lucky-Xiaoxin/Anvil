@@ -10,12 +10,13 @@ import {
   WORK_SECTION,
   availableContests,
   fileSize,
-  folderActionsOf,
+  folderOpenAvailable,
   isoDate,
   linkedProblemsetsOf,
   problemsetLinkOf,
   type ProblemMarksFilter,
 } from './derive.ts';
+import { WorkOpenSplit } from './WorkOpenSplit.tsx';
 
 interface Props {
   detail: WorkObjectDetailDto;
@@ -165,16 +166,9 @@ export function WorkDetail(props: Props) {
       </div>
 
       <div className="wk-detail__actions">
-        {folderActionsOf(detail.kind).map((action) => (
-          <button
-            className="btn btn--sm"
-            key={action.app}
-            onClick={() => props.onOpen(undefined, action.app === 'auto' ? undefined : action.app)}
-          >
-            <Icon id={action.app === 'vscode' ? 'i-file' : 'i-folder'} />
-            {action.label}
-          </button>
-        ))}
+        {folderOpenAvailable(detail.kind) ? (
+          <WorkOpenSplit onOpen={(app) => props.onOpen(undefined, app)} />
+        ) : null}
         {detail.links.arenaPath !== undefined ? (
           <button className="btn btn--sm" onClick={() => props.onOpenArena(detail.links.arenaPath!)}>
             <Icon id="i-play" />

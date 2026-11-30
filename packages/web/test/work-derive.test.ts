@@ -8,7 +8,7 @@ import {
   expandKeysForSelection,
   filterProblemsByMarks,
   filterWorkObjects,
-  folderActionsOf,
+  folderOpenAvailable,
   groupWorkObjects,
   groupWorkObjectsBySource,
   kindCounts,
@@ -111,16 +111,12 @@ describe('工坊派生（30 §3.6：对象检索只覆盖 title / labels / relPa
     expect(allLabels([obj(), obj({ labels: ['赛时', '复盘'] })])).toEqual(expect.arrayContaining(['赛时', '复盘']));
   });
 
-  it('比赛 / 题组 / 旧题目对象三个文件夹入口；模板 / 笔记只有 auto', () => {
-    const two = [
-      { app: 'explorer', label: '打开文件夹' },
-      { app: 'vscode', label: '用 VS Code 打开' },
-    ];
-    for (const kind of ['contest', 'problemset', 'problem'] as const) {
-      expect(folderActionsOf(kind)).toEqual(two);
+  it('打开入口只给代码目录：题组 / 旧题目有，比赛 / 模板 / 笔记没有（契约 36 §3.1）', () => {
+    for (const kind of ['problemset', 'problem'] as const) {
+      expect(folderOpenAvailable(kind)).toBe(true);
     }
-    for (const kind of ['template', 'note'] as const) {
-      expect(folderActionsOf(kind)).toEqual([{ app: 'auto', label: '打开文件夹' }]);
+    for (const kind of ['contest', 'template', 'note'] as const) {
+      expect(folderOpenAvailable(kind)).toBe(false);
     }
   });
 

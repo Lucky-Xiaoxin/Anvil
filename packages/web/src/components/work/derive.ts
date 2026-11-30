@@ -310,20 +310,9 @@ export function sourceCrumbsOf(obj: WorkObjectDto): string[] | undefined {
   return parent.split('/').filter((part) => part !== '');
 }
 
-export interface WorkFolderAction {
-  app: 'auto' | 'explorer' | 'vscode';
-  label: string;
-}
-
-/** 比赛 / 题组 / 旧题目对象都给出资源管理器与 VS Code；模板 / 笔记保持 5a 的单一 auto 入口 */
-export function folderActionsOf(kind: WorkKind): WorkFolderAction[] {
-  if (kind === 'problem' || kind === 'contest' || kind === 'problemset') {
-    return [
-      { app: 'explorer', label: '打开文件夹' },
-      { app: 'vscode', label: '用 VS Code 打开' },
-    ];
-  }
-  return [{ app: 'auto', label: '打开文件夹' }];
+/** 外部打开入口只给代码目录（契约 36 §3.1）：题组与旧题目；比赛 / 模板 / 笔记不给 */
+export function folderOpenAvailable(kind: WorkKind): boolean {
+  return kind === 'problemset' || kind === 'problem';
 }
 
 /** 比赛行的行尾摘要（27 §2.2）：旧子题数 + 关联题组数，都为 0 时退回源码计数 */

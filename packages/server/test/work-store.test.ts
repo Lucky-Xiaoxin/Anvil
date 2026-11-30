@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
 import type { ArenaRecordResult } from '@anvil/shared';
 import { initSchema } from '../src/db.ts';
-import { codeExeFromWherePath, codeLaunchFor, type SpawnFn, type SpawnLike } from '../src/work/open.ts';
+import { codeExeFromWherePath, codeLaunchFor, terminalCandidates, type SpawnFn, type SpawnLike } from '../src/work/open.ts';
 import { WorkService } from '../src/work/store.ts';
 
 let base: string;
@@ -28,13 +28,24 @@ let configRoot: string;
 let now: Date;
 let db: DatabaseSync;
 let service: WorkService;
-let spawnCalls: { cmd: string; args: string[]; shell: boolean; env?: NodeJS.ProcessEnv }[];
+let spawnCalls: { cmd: string; args: string[]; shell: boolean; env?: NodeJS.ProcessEnv; cwd?: string; detached?: boolean }[];
 let failingCmds: Set<string>;
 let exitFailCmds: Set<string>;
 let codePath: string | null;
 
-function fakeSpawn(cmd: string, args: string[], opts: { shell: boolean; env?: NodeJS.ProcessEnv }): SpawnLike {
-  spawnCalls.push({ cmd, args, shell: opts.shell, ...(opts.env === undefined ? {} : { env: opts.env }) });
+function fakeSpawn(
+  cmd: string,
+  args: string[],
+  opts: { shell: boolean; env?: NodeJS.ProcessEnv; cwd?: string; detached?: boolean },
+): SpawnLike {
+  spawnCalls.push({
+    cmd,
+    args,
+    shell: opts.shell,
+    ...(opts.env === undefined ? {} : { env: opts.env }),
+    ...(opts.cwd === undefined ? {} : { cwd: opts.cwd }),
+    ...(opts.detached === undefined ? {} : { detached: opts.detached }),
+  });
   let spawnCb: (() => void) | null = null;
   let errorCb: ((err: Error) => void) | null = null;
   let exitCb: ((code: number | null, signal: NodeJS.Signals | null) => void) | null = null;
@@ -753,6 +764,52 @@ describe('adopt（契约 §6.2）与打开（§6.7）', () => {
 
     codePath = null;
     await expect(service.open(problem.id, undefined, 'vscode')).rejects.toMatchObject({ kind: 'editor-unavailable' });
+  });
+
+  it('terminalCandidates：Windows 先 wt 再 PowerShell，Linux 用常见终端起 bash（契约 36 §3.3）', () => {
+    const dir = join(base, 'term-dir');
+    expect(terminalCandidates('win32', dir, true)).toEqual([
+      { cmd: 'wt.exe', args: ['-d', dir], cwd: dir },
+      { cmd: 'powershell.exe', args: ['-NoLogo', '-NoExit'], cwd: dir },
+    ]);
+    const file = join(dir, 'a.cpp');
+    expect(terminalCandidates('win32', file, false)[0]?.cwd).toBe(dir);
+
+    const linux = terminalCandidates('linux', dir, true);
+    expect(linux.map((c) => c.cmd)).toEqual(['x-terminal-emulator', 'gnome-terminal', 'konsole', 'xterm']);
+    expect(linux.every((c) => c.cwd === dir)).toBe(true);
+    expect(linux[1]?.args).toEqual(['--working-directory', dir, '--', 'bash']);
+
+    expect(terminalCandidates('darwin', dir, true)).toEqual([]);
+  });
+
+  it('open 显式 terminal：wt 失败回退 PowerShell，cwd = 对象目录，detached + shell:false；都不行 502', async () => {
+    await initRoot();
+    const problem = await service.create({ kind: 'problem', title: 'Terminal Open' });
+    writeFileSync(join(absOf(problem.relPath), 'solution.cpp'), 'x');
+
+    await service.open(problem.id, undefined, 'terminal');
+    expect(spawnCalls.at(-1)?.cmd).toBe('wt.exe');
+    expect(spawnCalls.at(-1)?.args).toEqual(['-d', absOf(problem.relPath)]);
+    expect(spawnCalls.at(-1)?.cwd).toBe(absOf(problem.relPath));
+    expect(spawnCalls.at(-1)?.detached).toBe(true);
+    expect(spawnCalls.at(-1)?.shell).toBe(false);
+
+    failingCmds.add('wt.exe');
+    await service.open(problem.id, undefined, 'terminal');
+    expect(spawnCalls.at(-1)?.cmd).toBe('powershell.exe');
+    expect(spawnCalls.at(-1)?.args).toEqual(['-NoLogo', '-NoExit']);
+    expect(spawnCalls.at(-1)?.cwd).toBe(absOf(problem.relPath));
+    expect(spawnCalls.at(-1)?.detached).toBe(true);
+
+    await service.open(problem.id, 'solution.cpp', 'terminal');
+    expect(spawnCalls.at(-1)?.cmd).toBe('powershell.exe');
+    expect(spawnCalls.at(-1)?.cwd).toBe(absOf(problem.relPath));
+
+    failingCmds.add('powershell.exe');
+    const before = spawnCalls.length;
+    await expect(service.open(problem.id, undefined, 'terminal')).rejects.toMatchObject({ kind: 'editor-unavailable' });
+    expect(spawnCalls.length).toBe(before + 2);
   });
 });
 

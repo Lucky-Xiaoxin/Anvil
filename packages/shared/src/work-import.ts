@@ -12,7 +12,7 @@ export type WorkImportScope = 'subtree' | 'direct';
 
 /* ---------- 打开方式（契约 §11） ---------- */
 
-export type WorkOpenApp = 'auto' | 'vscode' | 'explorer';
+export type WorkOpenApp = 'auto' | 'vscode' | 'explorer' | 'terminal';
 
 export interface WorkOpenInput {
   id: string;

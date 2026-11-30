@@ -1,6 +1,6 @@
 /**
- * 打开对象文件夹 / 文件（契约 §6.7 / §10.4）：
- * 只允许 VS Code 与资源管理器；spawn 一律参数数组 + shell:false，路径不拼命令行。
+ * 打开对象文件夹 / 文件（契约 23 §6.7 / §10.4；契约 36 追加终端）：
+ * 只允许 VS Code、资源管理器与终端；spawn 一律参数数组 + shell:false，路径不拼命令行。
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -12,6 +12,8 @@ export interface OpenSpawnOptions {
   shell: false;
   stdio: 'ignore';
   env?: NodeJS.ProcessEnv;
+  cwd?: string;
+  detached?: boolean;
 }
 
 export interface SpawnLike {
@@ -73,6 +75,10 @@ interface SpawnWaitOptions {
   exitGraceMs?: number;
   /** 宽限期内非零退出视为启动失败（显式 vscode） */
   failOnNonZeroExit?: boolean;
+  /** 终端窗口的工作目录（契约 36 §3.3）；不把路径拼进命令行 */
+  cwd?: string;
+  /** 终端要独立控制台窗口，不能挂到服务进程的控制台上 */
+  detached?: boolean;
 }
 
 function spawnAndWait(
@@ -86,7 +92,13 @@ function spawnAndWait(
     let child: SpawnLike;
     try {
       // 不设 windowsHide：它会把 VS Code / 资源管理器的 GUI 窗口一起藏掉
-      child = spawnImpl(cmd, args, { shell: false, stdio: 'ignore', ...(env === undefined ? {} : { env }) });
+      child = spawnImpl(cmd, args, {
+        shell: false,
+        stdio: 'ignore',
+        ...(env === undefined ? {} : { env }),
+        ...(wait.cwd === undefined ? {} : { cwd: wait.cwd }),
+        ...(wait.detached === true ? { detached: true } : {}),
+      });
     } catch (err) {
       reject(err instanceof Error ? err : new Error(String(err)));
       return;
@@ -160,6 +172,35 @@ function codeArgsOf(target: string, isDir: boolean, newWindow: boolean): string[
 export interface CodeLaunch {
   args: string[];
   env?: NodeJS.ProcessEnv;
+}
+
+export interface TerminalCandidate {
+  cmd: string;
+  args: string[];
+  cwd: string;
+}
+
+/**
+ * 终端候选（契约 36 §3.3）：Windows 先 Windows Terminal 再 PowerShell；
+ * Linux 常见终端模拟器起 bash。工作目录走 spawn 选项，不进命令行。
+ */
+export function terminalCandidates(platform: NodeJS.Platform, target: string, isDir: boolean): TerminalCandidate[] {
+  const dir = isDir ? target : dirname(target);
+  if (platform === 'win32') {
+    return [
+      { cmd: 'wt.exe', args: ['-d', dir], cwd: dir },
+      { cmd: 'powershell.exe', args: ['-NoLogo', '-NoExit'], cwd: dir },
+    ];
+  }
+  if (platform === 'linux') {
+    return [
+      { cmd: 'x-terminal-emulator', args: ['-e', 'bash'], cwd: dir },
+      { cmd: 'gnome-terminal', args: ['--working-directory', dir, '--', 'bash'], cwd: dir },
+      { cmd: 'konsole', args: ['--workdir', dir, '-e', 'bash'], cwd: dir },
+      { cmd: 'xterm', args: ['-e', 'bash'], cwd: dir },
+    ];
+  }
+  return [];
 }
 
 /**
@@ -236,13 +277,33 @@ export async function openTarget(opts: OpenTargetOptions): Promise<void> {
 }
 
 /**
- * 显式 app（契约 §11）：auto 保持既有回退；vscode / explorer 只走一条，
- * 失败直接 502，不回退到另一条。spawn 仍是参数数组 + shell:false。
+ * 显式 app（契约 23 §11；契约 36）：auto 保持既有回退；vscode / explorer / terminal
+ * 只走自己的候选，失败直接 502，不回退到其它应用。spawn 仍是参数数组 + shell:false。
  */
 export async function openTargetWithApp(opts: OpenTargetAppOptions): Promise<void> {
   if (opts.app === 'auto') return openTarget(opts);
   const spawnImpl = opts.spawn ?? nodeSpawn;
   const platform = opts.platform ?? process.platform;
+
+  if (opts.app === 'terminal') {
+    const candidates = terminalCandidates(platform, opts.target, opts.isDir);
+    if (candidates.length === 0) throw new WorkError('editor-unavailable', '终端只在 Windows / Linux 下可用');
+    for (const candidate of candidates) {
+      try {
+        await spawnAndWait(candidate.cmd, candidate.args, spawnImpl, undefined, {
+          cwd: candidate.cwd,
+          detached: true,
+        });
+        return;
+      } catch {
+        /* 换下一个终端 */
+      }
+    }
+    throw new WorkError(
+      'editor-unavailable',
+      '找不到可用的终端（Windows：Windows Terminal / PowerShell；Linux：x-terminal-emulator / gnome-terminal / konsole / xterm）',
+    );
+  }
 
   if (opts.app === 'explorer') {
     if (platform !== 'win32') throw new WorkError('editor-unavailable', '资源管理器只在 Windows 下可用');

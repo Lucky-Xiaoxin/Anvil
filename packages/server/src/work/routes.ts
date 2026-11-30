@@ -57,7 +57,7 @@ const purgeBody = z.object({ confirm: z.literal(true) });
 const openBody = z.object({
   id: z.string().max(40),
   relPath: z.string().max(400).optional(),
-  app: z.enum(['auto', 'vscode', 'explorer']).optional(),
+  app: z.enum(['auto', 'vscode', 'explorer', 'terminal']).optional(),
 });
 
 const importScanBody = z.object({ sourceRoot: z.string().max(500) });

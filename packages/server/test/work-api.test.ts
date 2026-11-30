@@ -22,13 +22,23 @@ let root: string;
 let configRoot: string;
 let db: DatabaseSync;
 let app: FastifyInstance;
-let spawnCalls: { cmd: string; args: string[]; shell: boolean }[];
+let spawnCalls: { cmd: string; args: string[]; shell: boolean; cwd?: string; detached?: boolean }[];
 let failingCmds: Set<string>;
 let exitFailCmds: Set<string>;
 let codePath: string | null;
 
-function fakeSpawn(cmd: string, args: string[], opts: { shell: boolean }): SpawnLike {
-  spawnCalls.push({ cmd, args, shell: opts.shell });
+function fakeSpawn(
+  cmd: string,
+  args: string[],
+  opts: { shell: boolean; cwd?: string; detached?: boolean },
+): SpawnLike {
+  spawnCalls.push({
+    cmd,
+    args,
+    shell: opts.shell,
+    ...(opts.cwd === undefined ? {} : { cwd: opts.cwd }),
+    ...(opts.detached === undefined ? {} : { detached: opts.detached }),
+  });
   let spawnCb: (() => void) | null = null;
   let errorCb: ((err: Error) => void) | null = null;
   let exitCb: ((code: number | null, signal: NodeJS.Signals | null) => void) | null = null;
@@ -379,6 +389,27 @@ let res = await post('/api/work/update', { id: problem.id, tags: { primary: 'gra
 
     failingCmds.add('explorer.exe');
     res = await post('/api/work/open', { id, app: 'explorer' });
+    expect(res.statusCode).toBe(502);
+    expect(res.json().error.kind).toBe('editor-unavailable');
+
+    failingCmds.clear();
+    // 契约 36：terminal 先 wt 再 PowerShell，cwd = 对象目录；都不可用 502
+    res = await post('/api/work/open', { id, app: 'terminal' });
+    expect(res.statusCode, res.body).toBe(204);
+    expect(spawnCalls.at(-1)?.cmd).toBe('wt.exe');
+    expect(spawnCalls.at(-1)?.args).toEqual(['-d', join(root, problem.relPath)]);
+    expect(spawnCalls.at(-1)?.cwd).toBe(join(root, problem.relPath));
+    expect(spawnCalls.at(-1)?.detached).toBe(true);
+    expect(spawnCalls.at(-1)?.shell).toBe(false);
+
+    failingCmds.add('wt.exe');
+    res = await post('/api/work/open', { id, app: 'terminal' });
+    expect(res.statusCode, res.body).toBe(204);
+    expect(spawnCalls.at(-1)?.cmd).toBe('powershell.exe');
+    expect(spawnCalls.at(-1)?.args).toEqual(['-NoLogo', '-NoExit']);
+
+    failingCmds.add('powershell.exe');
+    res = await post('/api/work/open', { id, app: 'terminal' });
     expect(res.statusCode).toBe(502);
     expect(res.json().error.kind).toBe('editor-unavailable');
 
