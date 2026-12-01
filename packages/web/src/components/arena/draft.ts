@@ -330,7 +330,7 @@ export function draftFromRecord(
 }
 
 const subsKey = (subs: readonly GhostSub[]): string =>
-  [...subs].sort((a, b) => a.p - b.p || a.t - b.t).map((s) => `${s.p}:${s.t}:${s.r}`).join(',');
+  subs.toSorted((a, b) => a.p - b.p || a.t - b.t).map((s) => `${s.p}:${s.t}:${s.r}`).join(',');
 
 export function resultEquals(a: ArenaRecordResult | null, b: ArenaRecordResult | null): boolean {
   if (a === null || b === null) return a === b;

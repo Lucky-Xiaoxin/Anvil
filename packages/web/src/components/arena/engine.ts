@@ -259,8 +259,7 @@ export const GHOST_RESULTS: readonly GhostResult[] = ['AC', 'WA', 'TLE', 'RE', '
 export function ghostCell(subs: GhostSub[] | undefined, elapsed: number, cap: number, freezeStart: number): Cell {
   if (subs === undefined || subs.length === 0) return EMPTY_CELL;
   const list: SrkSolution[] = subs
-    .slice()
-    .sort((a, b) => a.t - b.t)
+    .toSorted((a, b) => a.t - b.t)
     .map((x) => ({ result: x.r, time: x.t * 60_000, language: '手动录入' }));
   return cellAt(list, elapsed, cap, freezeStart);
 }

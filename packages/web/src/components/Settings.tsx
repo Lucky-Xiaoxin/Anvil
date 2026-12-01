@@ -94,6 +94,8 @@ function Row({ source, status, states, busy, onStatus, onHandleSaved, onRun }: P
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
+              // 输入法选词的回车不算提交
+              if (e.nativeEvent.isComposing) return;
               e.preventDefault();
               void check();
             }

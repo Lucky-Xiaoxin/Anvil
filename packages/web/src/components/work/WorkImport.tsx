@@ -377,7 +377,12 @@ export function WorkImport({ onClose, onImported }: Props) {
               }}
               onBlur={() => setPath((value) => normalizePath(value))}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') void scanNow();
+                if (e.key === 'Enter') {
+                  // 输入法选词的回车不算提交
+                  if (e.nativeEvent.isComposing) return;
+                  e.preventDefault();
+                  void scanNow();
+                }
               }}
               autoFocus
             />

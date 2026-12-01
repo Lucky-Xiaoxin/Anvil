@@ -135,7 +135,7 @@ export function compareWorkObjects(a: WorkObjectDto, b: WorkObjectDto, sort: Wor
 }
 
 export function sortWorkObjects(objects: readonly WorkObjectDto[], sort: WorkSort): WorkObjectDto[] {
-  return [...objects].sort((a, b) => compareWorkObjects(a, b, sort));
+  return objects.toSorted((a, b) => compareWorkObjects(a, b, sort));
 }
 
 /**
@@ -186,15 +186,15 @@ export function groupWorkObjects(
   }
 
   const sortedGroups = [...groups.values()]
-    .map((group) => ({ ...group, problems: [...group.problems].sort((a, b) => compareWorkObjects(a, b, sort)) }))
+    .map((group) => ({ ...group, problems: group.problems.toSorted((a, b) => compareWorkObjects(a, b, sort)) }))
     .sort((a, b) => compareWorkObjects(a.contest, b.contest, sort));
   return {
     groups: sortedGroups,
-    problemSets: [...problemSets].sort((a, b) => compareWorkObjects(a, b, sort)),
-    ungrouped: [...ungrouped].sort((a, b) => compareWorkObjects(a, b, sort)),
-    templates: [...templates].sort((a, b) => compareWorkObjects(a, b, sort)),
-    notes: [...notes].sort((a, b) => compareWorkObjects(a, b, sort)),
-    orphans: [...orphans].sort((a, b) => compareWorkObjects(a, b, sort)),
+    problemSets: problemSets.toSorted((a, b) => compareWorkObjects(a, b, sort)),
+    ungrouped: ungrouped.toSorted((a, b) => compareWorkObjects(a, b, sort)),
+    templates: templates.toSorted((a, b) => compareWorkObjects(a, b, sort)),
+    notes: notes.toSorted((a, b) => compareWorkObjects(a, b, sort)),
+    orphans: orphans.toSorted((a, b) => compareWorkObjects(a, b, sort)),
   };
 }
 
@@ -245,7 +245,7 @@ export function groupWorkObjectsBySource(problemSets: readonly WorkObjectDto[], 
   const sets = problemSets.filter((obj) => obj.kind === 'problemset');
   const sourced = sets.filter((obj) => obj.sourcePath !== undefined);
   const sign = dir === 'asc' ? 1 : -1;
-  const sorted = [...sets].sort((a, b) => sign * byRelPath(a, b));
+  const sorted = sets.toSorted((a, b) => sign * byRelPath(a, b));
   if (sourced.length === 0) {
     return { root: null, unsourced: sorted, hasSourcePath: false };
   }

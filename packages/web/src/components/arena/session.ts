@@ -213,7 +213,7 @@ export const ghostDisplayOrder = (a: GhostSub, b: GhostSub): number => b.t - a.t
 /** 写入前排序：minuteKey 要序列化这份 subs，顺序稳定才不会白重建榜 */
 export function saveGhost(store: Store, path: string, data: GhostData): void {
   try {
-    const subs = [...data.subs].sort(ghostOrder);
+    const subs = data.subs.toSorted(ghostOrder);
     store.setItem(ghostKey(path), JSON.stringify({ show: data.show, subs }));
   } catch {
     /* 存不下就丢掉这一场的成绩，榜照看 */

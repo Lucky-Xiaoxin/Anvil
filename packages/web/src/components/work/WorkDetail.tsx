@@ -131,6 +131,8 @@ export function WorkDetail(props: Props) {
               onChange={(e) => setTitle(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
+                  // 输入法选词的回车不算提交
+                  if (e.nativeEvent.isComposing) return;
                   e.preventDefault();
                   saveTitle();
                 } else if (e.key === 'Escape') {
@@ -395,6 +397,8 @@ export function WorkDetail(props: Props) {
             onChange={(e) => setLabelInput(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
+                // 输入法选词的回车不算提交
+                if (e.nativeEvent.isComposing) return;
                 e.preventDefault();
                 addLabel();
               }

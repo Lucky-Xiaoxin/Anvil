@@ -225,7 +225,7 @@ function viewOf(tree: ImportTree): TreeView {
     else list.push(file.path);
   }
   for (const list of filesByDir.values()) list.sort(byPosix);
-  return { files: [...tree.files].sort((a, b) => byPosix(a.path, b.path)), filesByDir };
+  return { files: tree.files.toSorted((a, b) => byPosix(a.path, b.path)), filesByDir };
 }
 
 function directFiles(view: TreeView, dir: string): string[] {
@@ -267,7 +267,7 @@ export function classifyBatchImportTree(tree: ImportTree, rootName: string): Bat
     directSourceCount.set(dir, (directSourceCount.get(dir) ?? 0) + 1);
   }
   const ordered = [...dirs].sort((a, b) => depthOf(a) - depthOf(b) || byPosix(a, b));
-  for (const dir of [...ordered].reverse()) {
+  for (const dir of ordered.toReversed()) {
     if (dir === '') continue;
     const parent = parentDirOf(dir);
     sourceCount.set(parent, (sourceCount.get(parent) ?? 0) + (sourceCount.get(dir) ?? 0));
@@ -514,8 +514,8 @@ export interface ImportFingerprintEntry {
 
 /** `<path> NUL <size> NUL <sha256> LF` 按路径排序拼接；调用方再对结果做 SHA-256 */
 export function importFingerprintInput(entries: readonly ImportFingerprintEntry[]): string {
-  return [...entries]
-    .sort((a, b) => byPosix(a.path, b.path))
+  return entries
+    .toSorted((a, b) => byPosix(a.path, b.path))
     .map((entry) => `${entry.path}\0${entry.size}\0${entry.sha256}\n`)
     .join('');
 }

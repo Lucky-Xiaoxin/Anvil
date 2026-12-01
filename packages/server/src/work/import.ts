@@ -1464,8 +1464,8 @@ function displaySource(rel: string): string {
 }
 
 function sameFileSet(expected: ImportFile[], current: ScannedFile[]): boolean {
-  const a = [...expected].sort((x, y) => byPosix(x.sourcePath, y.sourcePath));
-  const b = [...current].sort((x, y) => byPosix(x.sourcePath, y.sourcePath));
+  const a = expected.toSorted((x, y) => byPosix(x.sourcePath, y.sourcePath));
+  const b = current.toSorted((x, y) => byPosix(x.sourcePath, y.sourcePath));
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i += 1) {
     const left = a[i];

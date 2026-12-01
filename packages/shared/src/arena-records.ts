@@ -234,7 +234,7 @@ export function arenaRecordResultEquals(a: ArenaRecordResult, b: ArenaRecordResu
 export function arenaGhostEquals(a: WorkArenaGhost, b: WorkArenaGhost): boolean {
   if (a.show !== b.show || a.subs.length !== b.subs.length) return false;
   const key = (g: WorkArenaGhost): string =>
-    [...g.subs].sort((x, y) => x.p - y.p || x.t - y.t).map((s) => `${s.p}:${s.t}:${s.r}`).join(',');
+    g.subs.toSorted((x, y) => x.p - y.p || x.t - y.t).map((s) => `${s.p}:${s.t}:${s.r}`).join(',');
   return key(a) === key(b);
 }
 

@@ -99,7 +99,12 @@ function RootSetup({ setup, onReady }: { setup: SetupState; onReady: (tree: Work
               setPath((p) => p.trim().replace(/^["']|["']$/g, '').replace(/\\/g, '/'));
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') void run(false);
+              if (e.key === 'Enter') {
+                // 输入法选词的回车不算提交
+                if (e.nativeEvent.isComposing) return;
+                e.preventDefault();
+                void run(false);
+              }
             }}
           />
           <span className="wk-hint">/ 与 \ 都行；资源管理器「复制为路径」的引号会自动去掉。</span>

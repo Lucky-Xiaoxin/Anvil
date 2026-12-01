@@ -115,7 +115,7 @@ export function GhostPanel({ problems, durationMs, data, readOnly = false, nowMi
     onClear();
   };
 
-  const sorted = [...subs].sort(ghostDisplayOrder);
+  const sorted = subs.toSorted(ghostDisplayOrder);
 
   return (
     <PopShell head={{ title: '我的成绩', sub: 'VP 提交记录 · 罚时 = AC 时间 + 20 × 失败数（CE 不计）' }}>
@@ -151,7 +151,12 @@ export function GhostPanel({ problems, durationMs, data, readOnly = false, nowMi
                 setBad(false);
               }}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') submit();
+                if (e.key === 'Enter') {
+                  // 输入法选词的回车不算提交
+                  if (e.nativeEvent.isComposing) return;
+                  e.preventDefault();
+                  submit();
+                }
               }}
             />
             <button className="btn btn--xs btn--go" onClick={submit}>
